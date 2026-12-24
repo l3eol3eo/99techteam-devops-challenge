@@ -1,0 +1,44 @@
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which application to roll back
+        required: true
+        type: choice
+        options: [backend, frontend]
+      environment:
+        description: Where
+        required: true
+        type: choice
+        options: [staging, production]
+      version:
+        description: Full commit SHA of an earlier build
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  backend:
+    if: inputs.app == 'backend'
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    uses: $/.github/workflows/deploy-backend.yml
+    with:
+      environment: ${{ inputs.environment }}
+      version: ${{ inputs.version }}
+
+  frontend:
+    if: inputs.app == 'frontend'
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    uses: $/.github/workflows/deploy-frontend.yml
+    with:
+      environment: ${{ inputs.environment }}
+      version: ${{ inputs.version }}

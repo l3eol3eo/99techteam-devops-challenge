@@ -1,0 +1,11 @@
+{
+  "name": "frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "node --check build.mjs && node --check src/app.js",
+    "build": "node build.mjs",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,24 @@
+# AWS API emulator: moto | aws-cli/2.44.8 | 2026-12-24T09:36:26Z
+## Frontend: first release
+PASS  index.html references the first release's script
+PASS  version.json reports the first release
+PASS  assets are cached for a year and marked immutable
+PASS  index.html is never served from cache without revalidation
+PASS  CloudFront was asked to invalidate index.html and version.json
+## Frontend: second release
+PASS  index.html references the second release's script
+PASS  the first release's script is still there for pages already open
+## Frontend: rollback is a deploy of the earlier build
+PASS  index.html references the first release's script again
+PASS  version.json reports the first release again
+PASS  the second release's script was not deleted
+## Artifact store: one immutable artifact per commit
+PASS  a new artifact is published
+PASS  publishing the same commit again keeps the stored artifact
+PASS  a direct overwrite is refused by the conditional write
+## Backend: the CodeDeploy request
+PASS  a version that is not a commit SHA is refused
+PASS  CodeDeploy receives a one-at-a-time rollout of this commit's artifact with automatic rollback
+PASS  a rollout that never finishes fails the job after its timeout
+PASS  and the script exits with an error
+result: 17 passed, 0 failed

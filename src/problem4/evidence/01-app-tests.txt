@@ -1,0 +1,42 @@
+# node v25.6.1 on the test machine; the pipelines pin Node 26 | 2026-12-24T09:14:01Z
+
+## backend: npm ci, lint, test
+up to date in 195ms
+lint: ok
+✔ the health endpoint answers ok (10.591042ms)
+✔ the version endpoint reports the deployed version (1.073834ms)
+✔ unknown paths return 404 (0.579833ms)
+✔ writes are refused (0.51825ms)
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+found 0 vulnerabilities
+
+## frontend: npm ci, lint, test
+up to date in 77ms
+lint: ok
+✔ the build fingerprints assets and records the version (4.572875ms)
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+found 0 vulnerabilities
+
+## package both apps
+backend-0123456789abcdef0123456789abcdef01234567.tar.gz: 12 files
+  ./appspec.yml
+  ./package-lock.json
+  ./package.json
+  ./VERSION
+  ./src/server.js
+  ./src/app.js
+  ./deploy/appspec.yml
+  ./deploy/backend.service
+  ./deploy/hooks/validate.sh
+  ./deploy/hooks/install.sh
+  ./deploy/hooks/stop.sh
+  ./deploy/hooks/start.sh
+frontend-0123456789abcdef0123456789abcdef01234567.tar.gz: 4 files
+  ./version.json
+  ./index.html
+  ./assets/style.4fa5e284196b.css
+  ./assets/app.922d8f193f4b.js

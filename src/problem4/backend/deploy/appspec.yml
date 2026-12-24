@@ -1,0 +1,23 @@
+version: 0.0
+os: linux
+files:
+  - source: /
+    destination: /opt/backend/releases/incoming
+file_exists_behavior: OVERWRITE
+hooks:
+  ApplicationStop:
+    - location: deploy/hooks/stop.sh
+      timeout: 60
+      runas: root
+  AfterInstall:
+    - location: deploy/hooks/install.sh
+      timeout: 120
+      runas: root
+  ApplicationStart:
+    - location: deploy/hooks/start.sh
+      timeout: 60
+      runas: root
+  ValidateService:
+    - location: deploy/hooks/validate.sh
+      timeout: 120
+      runas: root

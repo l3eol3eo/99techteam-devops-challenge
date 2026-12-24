@@ -1,0 +1,13 @@
+# linters run from their container images | 2026-12-24T09:36:21Z
+
+## shellcheck 0.12.0: scripts and CodeDeploy hooks
+no findings
+
+## actionlint 1.7.12, as the lint workflow runs it
+no findings
+
+## actionlint again with $/ rewritten to ./, so it also checks the inputs of the reusable workflow calls
+no findings
+
+## zizmor 1.33.1
+No findings to report. Good job! (18 suppressed)

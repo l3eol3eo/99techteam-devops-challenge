@@ -1,0 +1,20 @@
+[Unit]
+Description=Backend API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=backend
+WorkingDirectory=/opt/backend/current
+ExecStart=/usr/bin/node src/server.js
+Environment=PORT=3000
+Environment=NODE_ENV=production
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

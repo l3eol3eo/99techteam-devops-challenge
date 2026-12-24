@@ -1,0 +1,90 @@
+name: backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - backend/**
+      - scripts/**
+      - .node-version
+      - .github/workflows/backend.yml
+      - .github/workflows/deploy-backend.yml
+
+permissions: {}
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  build:
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/package.sh backend "$GITHUB_SHA"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/backend-${{ github.sha }}.tar.gz
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.ARTIFACT_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: scripts/publish-artifact.sh backend "$GITHUB_SHA"
+
+  staging:
+    needs: build
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    uses: $/.github/workflows/deploy-backend.yml
+    with:
+      environment: staging
+      version: ${{ github.sha }}
+
+  production:
+    needs: staging
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    uses: $/.github/workflows/deploy-backend.yml
+    with:
+      environment: production
+      version: ${{ github.sha }}

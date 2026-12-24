@@ -1,0 +1,4 @@
+*                 @example-org/developers
+/.github/         @example-org/platform
+/scripts/         @example-org/platform
+/backend/deploy/  @example-org/platform

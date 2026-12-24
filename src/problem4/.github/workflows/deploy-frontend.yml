@@ -1,0 +1,62 @@
+name: deploy frontend
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-frontend-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    env:
+      VERSION: ${{ inputs.version }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Fetch the artifact and verify which workflow built it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "version must be a full commit SHA" >&2
+            exit 2
+          fi
+          aws s3 cp "s3://$ARTIFACT_BUCKET/frontend/$VERSION.tar.gz" artifact.tar.gz
+          gh attestation verify artifact.tar.gz --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/frontend.yml"
+          mkdir site
+          tar -xzf artifact.tar.gz -C site
+      - name: Upload assets first, then switch index.html
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+          DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+        run: scripts/deploy-frontend.sh site
+      - name: Check that the public site serves this version
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: scripts/smoke.sh "$SITE_URL/version.json" "$VERSION"
+      - name: Record the deployment
+        run: echo "Frontend $VERSION is live in $ENVIRONMENT" >>"$GITHUB_STEP_SUMMARY"
