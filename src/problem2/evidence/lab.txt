@@ -1,0 +1,121 @@
+# a 64 MB tmpfs with 4096 inodes stands in for the 64 GB disk | 2026-12-24T08:50:52Z
+
+## Baseline: an empty disk
+$ grep PRETTY_NAME /etc/os-release; nginx -v
+  PRETTY_NAME="Ubuntu 24.04.5 LTS"
+  nginx version: nginx/1.24.0 (Ubuntu)
+$ df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M  4.0K   64M   1%
+clients: small GET -> 200 | 1 MB upload -> 200 | 4 MB download -> 200 with 4194304 of 4194304 bytes
+
+## The log rotation policy that Ubuntu's nginx package installs
+$ cat /etc/logrotate.d/nginx
+  /var/log/nginx/*.log {
+  	daily
+  	missingok
+  	rotate 14
+  	compress
+  	delaycompress
+  	notifempty
+  	create 0640 www-data adm
+  	sharedscripts
+  	prerotate
+  		if [ -d /etc/logrotate.d/httpd-prerotate ]; then \
+  			run-parts /etc/logrotate.d/httpd-prerotate; \
+  		fi \
+  	endscript
+  	postrotate
+  		invoke-rc.d nginx rotate >/dev/null 2>&1
+  	endscript
+  }
+
+## Cause 1: access logs fill the disk
+$ df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M   64M     0 100%
+requests sent: 22000, lines in access.log: 21803
+clients: small GET -> 200 | 1 MB upload -> 500 | 4 MB download -> 200 with 2862598 of 4194304 bytes
+$ wc -c /disk/log/error.log
+  0 /disk/log/error.log
+
+## Find it
+$ du -xsh /disk/* | sort -h
+  0	/disk/tmp
+  64M	/disk/log
+$ ls -lhS /disk/log | head -n 3
+  total 64M
+  -rw-r--r-- 1 root root 64M Dec 24 08:50 access.log
+  -rw-r--r-- 1 root root   0 Dec 24 08:50 error.log
+
+## A forced rotation does not free anything
+$ logrotate -f /etc/logrotate.d/nginx-lab; echo "exit code $?"
+  exit code 0
+$ ls -lh /disk/log
+  total 64M
+  -rw-r----- 1 www-data adm    0 Dec 24 08:50 access.log
+  -rw-r--r-- 1 root     root 64M Dec 24 08:50 access.log.1
+  -rw-r--r-- 1 www-data root   0 Dec 24 08:50 error.log
+$ df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M   64M     0 100%
+
+## Recovery when the log must be kept: copy the rotated file to another volume, then delete it
+$ gzip -c /disk/log/access.log.1 >/tmp/access.log.1.gz && rm /disk/log/access.log.1 && ls -lh /tmp/access.log.1.gz
+  -rw-r--r-- 1 root root 108K Dec 24 08:50 /tmp/access.log.1.gz
+$ df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M     0   64M   0%
+clients: small GET -> 200 | 1 MB upload -> 200 | 4 MB download -> 200 with 4194304 of 4194304 bytes
+
+## Recovery when the log is expendable: truncate it in place
+$ df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M   64M     0 100%
+$ truncate -s 0 /disk/log/access.log; df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M  4.0K   64M   1%
+clients: small GET -> 200 | 1 MB upload -> 200 | 4 MB download -> 200 with 4194304 of 4194304 bytes
+lines written to access.log since the truncate: 3
+
+## Cause 2: the log was deleted while nginx still holds it open
+$ rm /disk/log/access.log
+$ df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M   64M     0 100%
+$ du -sh /disk
+  0	/disk
+clients: small GET -> 200 | 1 MB upload -> 500 | 4 MB download -> 200 with 2808326 of 4194304 bytes
+
+## Find it
+$ lsof -nP +L1 | awk 'NR == 1 || /disk/' | cut -c1-150
+  COMMAND PID USER   FD   TYPE DEVICE SIZE/OFF NLINK NODE NAME
+  nginx     9 root    4w   REG   0,58 67108864     0    7 /disk/log/access.log (deleted)
+
+## Recovery: tell nginx to reopen its logs
+$ nginx -s reopen; sleep 1; df -h --output=size,used,avail,pcent /disk
+  2026/12/24 08:51:13 [notice] 93#93: signal process started
+   Size  Used Avail Use%
+    64M     0   64M   0%
+clients: small GET -> 200 | 1 MB upload -> 200 | 4 MB download -> 200 with 4194304 of 4194304 bytes
+
+## Cause 3: the disk runs out of inodes, not of space
+created 4088 empty files before the first failure
+$ df -h --output=size,used,avail,pcent /disk
+   Size  Used Avail Use%
+    64M  4.0K   64M   1%
+$ df -i /disk
+  Filesystem     Inodes IUsed IFree IUse% Mounted on
+  tmpfs            4096  4096     0  100% /disk
+clients: small GET -> 200 | 1 MB upload -> 500 | 4 MB download -> 200 with 3221182 of 4194304 bytes
+
+## Find it
+$ find /disk -xdev -type f | sed 's|/[^/]*$||' | sort | uniq -c | sort -n | tail -n 3
+        2 /disk/log
+     4088 /disk/sessions
+
+## Recovery: delete the files that should not exist
+$ find /disk/sessions -type f -delete; df -i /disk
+  Filesystem     Inodes IUsed IFree IUse% Mounted on
+  tmpfs            4096     8  4088    1% /disk
+clients: small GET -> 200 | 1 MB upload -> 200 | 4 MB download -> 200 with 4194304 of 4194304 bytes
