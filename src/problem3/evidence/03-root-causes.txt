@@ -1,0 +1,52 @@
+# stack: template commit d514e60 with one change: nginx proxies to api:3000 instead of api:3001
+# test machine: a compose override publishes nginx on 127.0.0.1:18081 and feeds it that conf.d/default.conf
+# target http://localhost:18081 | Docker Compose version 5.8.1 | 2026-12-24T08:27:53Z
+
+## 1. Cold start: status of the first six requests after 'up -d' returns
+000 200 200 200 200 200 
+nginx: no error logged
+
+## 2. Postgres restart
+request before the restart: 200 after 0.010316s
+api container: status=exited exit_code=1 restart_policy=no
+        throw er; // Unhandled 'error' event
+        ^
+  error: terminating connection due to administrator command
+      at parseErrorMessage (/app/node_modules/pg-protocol/dist/parser.js:306:11)
+  Emitted 'error' event on BoundPool instance at:
+      at Client.idleListener (/app/node_modules/pg-pool/index.js:62:10)
+    severity: 'FATAL',
+    code: '57P01',
+request after the restart: 000 after 8.002256s (curl gives up at 8 s)
+
+## 3. Postgres stalled: the container is paused for one request
+request while stalled: 000 after 15.006668s (curl gives up at 15 s)
+
+## 4. The query fails on healthy connections, then the database is healed
+twelve requests while the query fails: 500 500 500 500 500 500 500 500 500 500 000 000 
+connections held by the API: 10 in state idle
+the query works again in psql: t
+five requests after healing: 000 after 6.006110s, 000 after 6.006660s, 000 after 6.003504s, 000 after 6.005063s, 000 after 6.004941s, (curl gives up at 6 s)
+api container: status=running
+
+## 5. Redis stopped, then stalled
+request while Redis is stopped: {"ok":false,"error":"Reached the max retries per request limit (which is 20). Refer to \"maxRetriesPerRequest\" option for details."} -> 500 after 10.632474s
+request while Redis is stalled: 000 after 15.006135s (curl gives up at 15 s)
+
+## 6. Stopping the API
+pid 1 in the api container: node src/index.js 
+user: root
+stop took 10.083 s, exit code 137 (137 means SIGKILL)
+
+## 7. The API container is replaced and gets a new address
+api address: 172.19.0.4 -> 172.19.0.6
+request through nginx: 502 after 14.065095s
+nginx: connect() failed (113: No route to host) while connecting to upstream ... upstream: "http://172.19.0.4:3000/api/users"
+same request from the nginx container straight to api:3000: 200
+
+## 8. Settings in the repo that never reach a container
+postgres max_connections: 100
+files in /docker-entrypoint-initdb.d: 0
+nginx.conf: 0 bytes in the repo, 648 bytes in the container
+.env: 0 bytes in the repo
+database role used by the API: postgres (superuser)

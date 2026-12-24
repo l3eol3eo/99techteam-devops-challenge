@@ -1,0 +1,14 @@
+# stack: this repository's src/problem3 as it stands, all fixes applied
+# test machine: host port 8080 was in use, so the stack ran with HTTP_LISTEN=127.0.0.1:18080
+target http://localhost:18080 | Docker Compose version 5.8.1 | 2026-12-24T08:31:43Z
+PASS  S1   Cold start: 0 error responses and 11 successes while the stack booted
+PASS  S2   Reachability: 20/20 requests returned 200
+PASS  S3   Load: 2000/2000 returned 200 with 50 parallel clients, client-side p99 19 ms
+PASS  S4   Postgres restart: API process survived, requests recovered
+PASS  S5   Postgres stalled: answered 503 after 1.982360s (must be a 5xx within 6 s), then 20/20 returned 200
+PASS  S6   Failed queries: 12/12 requests got a 5xx while the query was broken, API process survived, then 20/20 returned 200 once it worked again
+PASS  S7   Redis outage: stopped gave 200 in 0.001628s, stalled gave 200 in 0.001619s (must be 200 within 2 s)
+PASS  S8   API killed: process was killed and restarted, requests recovered
+PASS  S9   Graceful stop: stopping the API took 0.133s (must be under 5 s)
+PASS  S10  API replaced: address 172.18.0.4 became 172.18.0.6, requests recovered
+result: 10 passed, 0 failed

@@ -1,0 +1,14 @@
+# stack: template commit d514e60 with one change: nginx proxies to api:3000 instead of api:3001
+# test machine: a compose override publishes nginx on 127.0.0.1:18081 and feeds it that conf.d/default.conf
+target http://localhost:18081 | Docker Compose version 5.8.1 | 2026-12-24T08:22:07Z
+FAIL  S1   Cold start: 1 error responses and 14 successes while the stack booted
+PASS  S2   Reachability: 20/20 requests returned 200
+PASS  S3   Load: 2000/2000 returned 200 with 50 parallel clients, client-side p99 59 ms
+FAIL  S4   Postgres restart: API process died, requests did not recover within 45 s
+FAIL  S5   Postgres stalled: answered 000 after 20.004811s (must be a 5xx within 6 s), then 20/20 returned 200
+FAIL  S6   Failed queries: 0/12 requests got a 5xx while the query was broken, API process died, then 0/20 returned 200 once it worked again
+FAIL  S7   Redis outage: stopped gave 500 in 10.453788s, stalled gave 000 in 30.001082s (must be 200 within 2 s)
+FAIL  S8   API killed: kill had no effect or nothing restarted it, requests recovered
+FAIL  S9   Graceful stop: stopping the API took 10.141s (must be under 5 s)
+FAIL  S10  API replaced: address 172.19.0.4 became 172.19.0.6, requests still failed after 30 s
+result: 2 passed, 8 failed

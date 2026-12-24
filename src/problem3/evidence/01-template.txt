@@ -1,0 +1,15 @@
+# stack: template commit d514e60, files untouched
+# test machine: host port 8080 was in use and the Docker VM shares only the home folder, so a compose override
+# publishes nginx on 127.0.0.1:18081 and feeds it the template's own conf.d/default.conf, byte for byte
+target http://localhost:18081 | Docker Compose version 5.8.1 | 2026-12-24T08:18:28Z
+FAIL  S1   Cold start: 227 error responses and 0 successes while the stack booted
+FAIL  S2   Reachability: 0/20 requests returned 200
+FAIL  S3   Load: 0/2000 returned 200 with 50 parallel clients, client-side p99 10 ms
+FAIL  S4   Postgres restart: skipped, the API did not answer 200 beforehand
+FAIL  S5   Postgres stalled: skipped, the API did not answer 200 beforehand
+FAIL  S6   Failed queries: skipped, the API did not answer 200 beforehand
+FAIL  S7   Redis outage: skipped, the API did not answer 200 beforehand
+FAIL  S8   API killed: skipped, the API did not answer 200 beforehand
+FAIL  S9   Graceful stop: skipped, the API did not answer 200 beforehand
+FAIL  S10  API replaced: skipped, the API did not answer 200 beforehand
+result: 0 passed, 10 failed
